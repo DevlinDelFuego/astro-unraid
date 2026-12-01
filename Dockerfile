@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Astro for Unraid — runs an Astro project from /app in dev, static or node mode.
-FROM node:24-alpine
+FROM node:26-alpine
 
 ARG BUILD_DATE
 ARG VERSION=dev

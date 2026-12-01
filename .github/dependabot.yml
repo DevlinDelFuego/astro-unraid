@@ -1,9 +1,16 @@
 version: 2
 updates:
-  # Astro itself is handled by .github/workflows/update-astro.yml
+  # Astro itself is handled by .github/workflows/update-astro.yml.
+  # Updates are grouped so each ecosystem opens one PR (one image build) instead of one PR per package.
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
+    groups:
+      base-image:
+        patterns: ['*']
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    groups:
+      actions:
+        patterns: ['*']
