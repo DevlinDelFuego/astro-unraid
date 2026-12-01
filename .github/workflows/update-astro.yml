@@ -75,7 +75,7 @@ jobs:
         if: steps.commit.outputs.sha
       - name: Test image build
         if: steps.commit.outputs.sha
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64
