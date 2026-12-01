@@ -1,0 +1,70 @@
+---
+interface Props {
+	title?: string;
+	description?: string;
+}
+const { title = 'Astro on Unraid', description = 'A starter Astro site running in a container on Unraid.' } = Astro.props;
+const path = Astro.url.pathname;
+const nav = [
+	{ href: '/', label: 'Home' },
+	{ href: '/blog/', label: 'Blog' },
+	{ href: '/about/', label: 'About' },
+];
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="description" content={description} />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="icon" href="/favicon.ico" />
+		<meta name="generator" content={Astro.generator} />
+		<title>{title}</title>
+	</head>
+	<body>
+		<header>
+			<a class="brand" href="/">Astro on Unraid</a>
+			<nav>
+				{nav.map((n) => (
+					<a href={n.href} aria-current={(n.href === '/' ? path === '/' : path.startsWith(n.href)) ? 'page' : undefined}>
+						{n.label}
+					</a>
+				))}
+			</nav>
+		</header>
+		<main>
+			<slot />
+		</main>
+		<footer>Built with <a href="https://astro.build">Astro</a> &middot; served from an Unraid container</footer>
+	</body>
+</html>
+
+<style is:global>
+	:root {
+		color-scheme: light dark;
+		--accent: #bc52ee;
+		--fg: light-dark(#17191e, #e6e6eb);
+		--muted: light-dark(#5b5f6b, #a3a7b3);
+		--bg: light-dark(#ffffff, #13151a);
+		--card: light-dark(#f4f4f7, #1d2028);
+		font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+		line-height: 1.6;
+	}
+	body { margin: 0; background: var(--bg); color: var(--fg); }
+	header, main, footer { max-width: 52rem; margin: 0 auto; padding: 1rem 1.25rem; }
+	header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
+	header .brand { font-weight: 700; text-decoration: none; color: var(--fg); }
+	nav { display: flex; gap: 1rem; }
+	nav a { color: var(--muted); text-decoration: none; }
+	nav a[aria-current='page'] { color: var(--accent); font-weight: 600; }
+	a { color: var(--accent); }
+	code { background: var(--card); padding: .1em .35em; border-radius: 4px; font-size: .9em; }
+	pre { background: var(--card); padding: 1rem; border-radius: 8px; overflow-x: auto; }
+	pre code { background: none; padding: 0; }
+	.card { background: var(--card); border-radius: 10px; padding: 1rem 1.25rem; margin: 1rem 0; }
+	footer { color: var(--muted); font-size: .9rem; border-top: 1px solid var(--card); margin-top: 3rem; }
+	table { border-collapse: collapse; width: 100%; }
+	td, th { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--card); }
+</style>

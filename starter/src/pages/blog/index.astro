@@ -1,0 +1,19 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getCollection } from 'astro:content';
+
+const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
+	(a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
+);
+---
+
+<Layout title="Blog · Astro on Unraid">
+	<h1>Blog</h1>
+	{posts.map((p) => (
+		<article class="card">
+			<h2><a href={`/blog/${p.id}/`}>{p.data.title}</a></h2>
+			<small>{p.data.date.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}</small>
+			{p.data.description && <p>{p.data.description}</p>}
+		</article>
+	))}
+</Layout>

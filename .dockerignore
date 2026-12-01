@@ -1,0 +1,9 @@
+.git
+.github
+templates
+assets
+**/node_modules
+**/dist
+**/.astro
+*.md
+!starter/**/*.md

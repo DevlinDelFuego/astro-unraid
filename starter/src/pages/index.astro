@@ -1,0 +1,40 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getCollection } from 'astro:content';
+
+const posts = (await getCollection('posts', ({ data }) => !data.draft))
+	.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
+	.slice(0, 3);
+const mode = process.env.ASTRO_MODE ?? 'dev';
+---
+
+<Layout>
+	<h1>It works! 🚀</h1>
+	<p>
+		This is the demo site that ships with the <strong>Astro</strong> Unraid container. Every file you see here
+		lives in your appdata folder, so you can edit it from your PC and watch the page update.
+	</p>
+
+	<div class="card">
+		<table>
+			<tr><th>Container mode</th><td><code>{mode}</code></td></tr>
+			<tr><th>Project folder (host)</th><td><code>/mnt/user/appdata/astro</code></td></tr>
+			<tr><th>Edit this page</th><td><code>src/pages/index.astro</code></td></tr>
+			<tr><th>Add a blog post</th><td><code>src/content/posts/my-post.md</code></td></tr>
+		</table>
+	</div>
+
+	<h2>Next steps</h2>
+	<ol>
+		<li>Open <code>\\YOUR-SERVER\appdata\astro</code> in VS Code (or any editor) and change this text.</li>
+		<li>Drop a Markdown file in <code>src/content/posts/</code> — it appears on the <a href="/blog/">Blog</a> page.</li>
+		<li>When the site is ready, switch <code>ASTRO_MODE</code> to <code>static</code> in the template. The container builds the site and serves the HTML with nginx.</li>
+	</ol>
+
+	<h2>Latest posts</h2>
+	<ul>
+		{posts.map((p) => (
+			<li><a href={`/blog/${p.id}/`}>{p.data.title}</a> <small>{p.data.date.toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' })}</small></li>
+		))}
+	</ul>
+</Layout>

@@ -1,0 +1,19 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="About · Astro on Unraid">
+	<h1>About</h1>
+	<p>
+		<a href="https://astro.build">Astro</a> is a web framework for content-driven sites. Pages are written as
+		<code>.astro</code> components or Markdown and are compiled to plain HTML — no database, no PHP and, by
+		default, no JavaScript sent to the browser.
+	</p>
+	<h2>Container modes</h2>
+	<table>
+		<tr><th><code>dev</code></th><td>Live development server with hot reload. Use while building the site.</td></tr>
+		<tr><th><code>static</code></th><td>Runs <code>astro build</code> at start, then serves <code>dist/</code> with nginx. Use in production.</td></tr>
+		<tr><th><code>node</code></th><td>Builds and runs the <code>@astrojs/node</code> server for on-demand (SSR) pages.</td></tr>
+	</table>
+	<p>Docs: <a href="https://docs.astro.build">docs.astro.build</a></p>
+</Layout>
