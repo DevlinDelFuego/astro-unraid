@@ -96,6 +96,11 @@ docker run -p 4321:4321 -v "$PWD/site:/app" astro-unraid
 
 GitHub Actions publishes `ghcr.io/devlindelfuego/astro-unraid` (amd64 + arm64) on every push to `main`. See *Staying up to date* for the Astro update pipeline. Dependabot covers the Node base image and the GitHub Actions versions.
 
+## Support
+
+- Unraid forum thread: https://forums.unraid.net/topic/195220-support-devlindelfuego-all-images-and-files/
+- Bugs and feature requests: [GitHub issues](https://github.com/DevlinDelFuego/astro-unraid/issues)
+
 ## License
 
 MIT for this repository (Dockerfile, scripts, starter site, template). Astro itself is MIT-licensed by its authors.

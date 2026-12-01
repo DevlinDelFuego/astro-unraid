@@ -7,7 +7,7 @@
   <MyIP/>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/DevlinDelFuego/astro-unraid/issues</Support>
+  <Support>https://forums.unraid.net/topic/195220-support-devlindelfuego-all-images-and-files/</Support>
   <Project>https://github.com/DevlinDelFuego/astro-unraid</Project>
   <ReadMe>https://github.com/DevlinDelFuego/astro-unraid#readme</ReadMe>
   <Overview>Astro is a web framework for content-driven websites: blogs, church and club sites, portfolios, docs. Pages are .astro components or Markdown, compiled to plain HTML. No database and no PHP.&#xD;
