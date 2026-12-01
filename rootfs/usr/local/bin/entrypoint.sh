@@ -2,7 +2,8 @@
 # astro-unraid entrypoint
 #   1. put a project in /app (demo starter, official template, or git clone) if it is empty
 #   2. install npm dependencies when package.json / package-lock.json change
-#   3. run in ASTRO_MODE: dev | static | node
+#   3. upgrade Astro to the image's version (same major, rolled back on failure)
+#   4. run in ASTRO_MODE: dev | static | node
 set -eu
 
 APP=/app
@@ -36,7 +37,8 @@ git_url() {
 }
 
 case "$MODE" in dev|static|node) ;; *) die "ASTRO_MODE must be dev, static or node (got '$MODE')" ;; esac
-log "mode=$MODE uid=$PUID gid=$PGID node=$(node -v)"
+IMAGE_ASTRO=$(node -p "require('/opt/astro-starter/node_modules/astro/package.json').version")
+log "mode=$MODE uid=$PUID gid=$PGID node=$(node -v) astro(image)=$IMAGE_ASTRO"
 
 # ---------------------------------------------------------------- 1. project
 mkdir -p "$APP"
@@ -77,11 +79,17 @@ marker=node_modules/.astro-unraid-deps
 if [ ! -x node_modules/.bin/astro ] || [ "$(cat "$marker" 2>/dev/null)" != "$deps_hash" ]; then
   log "installing npm dependencies"
   if [ -f package-lock.json ]; then as_user npm ci; else as_user npm install; fi
-  deps_hash=$(cat package.json package-lock.json 2>/dev/null | sha1sum | cut -d' ' -f1)
-  echo "$deps_hash" | as_user tee "$marker" >/dev/null
 fi
 
-# ---------------------------------------------------------------- 3. run
+# ---------------------------------------------------------------- 3. keep Astro current
+# Default: upgrade within the same major to the Astro version bundled in this image.
+# Projects cloned from git default to off, because the repo should own its versions.
+case "${ASTRO_AUTO_UPGRADE:-auto}" in auto|"") [ -d .git ] && ASTRO_AUTO_UPGRADE=off || ASTRO_AUTO_UPGRADE=minor ;; esac
+export ASTRO_AUTO_UPGRADE
+as_user node /usr/local/lib/astro-unraid/upgrade.mjs || log "WARNING: auto-upgrade step failed, continuing"
+cat package.json package-lock.json 2>/dev/null | sha1sum | cut -d' ' -f1 | as_user tee "$marker" >/dev/null
+
+# ---------------------------------------------------------------- 4. run
 case "$MODE" in
   dev)
     log "starting dev server with hot reload on :$PORT"

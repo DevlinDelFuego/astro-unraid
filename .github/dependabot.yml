@@ -1,8 +1,6 @@
 version: 2
 updates:
-  - package-ecosystem: npm
-    directory: /starter
-    schedule: { interval: weekly }
+  # Astro itself is handled by .github/workflows/update-astro.yml
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }

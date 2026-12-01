@@ -31,6 +31,7 @@ Manual install: copy [`templates/astro.xml`](templates/astro.xml) to `/boot/conf
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `ASTRO_MODE` | `dev` | `dev`, `static` or `node` |
+| `ASTRO_AUTO_UPGRADE` | `auto` | `auto`/`minor`: upgrade your project to the image's Astro version on start (same major only, rolled back if the test build fails). `auto` means `off` for Git projects. `off`: never touch your versions. |
 | `ASTRO_TEMPLATE` | `demo` | Only used when `/app` is empty. Other values need internet. |
 | `ASTRO_ALLOWED_HOSTS` | *(empty)* | dev mode: hostnames allowed through a reverse proxy, comma-separated, or `all`. Without it the dev server answers **403** to proxied requests. IP access always works. |
 | `ASTRO_SITE` | *(empty)* | Public URL, used for canonical links and sitemaps. |
@@ -51,9 +52,30 @@ Volume: `/app` is your project. Port: `4321`.
    - `ASTRO_TEMPLATE=demo` → copy the built-in demo
    - anything else → `npm create astro@latest -- --template <name>`
 2. `package.json` or `package-lock.json` changed since the last install → `npm ci` (or `npm install` if there's no lockfile).
-3. Start in the selected mode.
+3. Image has a newer Astro in the same major → upgrade, test build, roll back on failure (see `ASTRO_AUTO_UPGRADE`).
+4. Start in the selected mode.
 
 The first start copies about 200 MB of `node_modules` into appdata, which takes 20–30 s on the array/cache.
+
+## Staying up to date
+
+```
+npm: new Astro 7.x.y ──► update-astro.yml (every 6 h)
+                          bumps starter/, test-builds, commits to main
+                          ──► docker.yml builds :latest, :7.x.y, :7.x, :7
+                              and creates GitHub release v7.x.y
+Unraid: "update ready" ──► user clicks Update
+container start ──► project upgraded to 7.x.y (same major), test build,
+                    rollback on failure ──► site runs on the new Astro
+```
+
+- New **patch and minor** Astro releases ship on their own: no PR, no manual step.
+- A new **major** (e.g. Astro 8) opens a GitHub issue instead. Majors have breaking changes, so the starter and the README get updated by hand. User projects stay on their current major until the user runs `npx @astrojs/upgrade` in the container console.
+- Projects that pin an exact version (`"astro": "7.4.10"` with no `^`) are left alone.
+- Each upgrade is logged in `/app/.astro-unraid/last-upgrade`, and the previous `package.json`/`package-lock.json` are kept in `/app/.astro-unraid/backup/`.
+- The image is also rebuilt weekly for Node/Alpine security fixes, so Unraid can show an update even when Astro hasn't changed.
+
+Image tags: `latest` (recommended), `7.4.13` (exact Astro version), `7.4`, `7`, `sha-<commit>`.
 
 ## Typical workflow
 
@@ -72,7 +94,7 @@ docker build -t astro-unraid .
 docker run -p 4321:4321 -v "$PWD/site:/app" astro-unraid
 ```
 
-GitHub Actions publishes `ghcr.io/devlindelfuego/astro-unraid` (amd64 + arm64) on every push to `main`, and rebuilds weekly to pick up base-image fixes. Dependabot keeps the starter's Astro version current.
+GitHub Actions publishes `ghcr.io/devlindelfuego/astro-unraid` (amd64 + arm64) on every push to `main`. See *Staying up to date* for the Astro update pipeline. Dependabot covers the Node base image and the GitHub Actions versions.
 
 ## License
 

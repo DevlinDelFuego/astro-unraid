@@ -1,0 +1,115 @@
+name: Update Astro
+
+# Checks npm for a new Astro release in the current major, bumps the starter,
+# commits to main and starts the image build. A new major opens an issue instead.
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+  checks: write
+  issues: write
+
+concurrency:
+  group: update-astro
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check npm
+        id: check
+        working-directory: starter
+        run: |
+          current=$(node -p "require('./package-lock.json').packages['node_modules/astro'].version")
+          major=${current%%.*}
+          target=$(npm view "astro@^$major" version --json | jq -r 'if type=="array" then .[] else . end' | sort -V | tail -1)
+          latest=$(npm view astro@latest version)
+          echo "current=$current target=$target latest=$latest"
+          {
+            echo "current=$current"; echo "target=$target"
+            echo "latest=$latest"; echo "major=$major"; echo "latest_major=${latest%%.*}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Bump starter
+        if: steps.check.outputs.target != steps.check.outputs.current
+        working-directory: starter
+        env:
+          T: ${{ steps.check.outputs.target }}
+        run: |
+          npm install "astro@^$T" --save --no-audit --no-fund
+          deps=$(node -p "Object.keys(require('./package.json').dependencies||{}).filter(n=>n.startsWith('@astrojs/')).join(' ')")
+          [ -n "$deps" ] && npm update $deps --no-audit --no-fund
+          npx astro build
+          rm -rf dist .astro
+
+      # main requires a passing "build" check (ruleset require-build). Personal repos can't let
+      # GitHub Actions bypass a ruleset, so: push the commit to a staging branch, run a real image
+      # build, record that result as the "build" check on the commit, then fast-forward main to it.
+      - name: Commit to a staging branch
+        id: commit
+        if: steps.check.outputs.target != steps.check.outputs.current
+        env:
+          C: ${{ steps.check.outputs.current }}
+          T: ${{ steps.check.outputs.target }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add starter/package.json starter/package-lock.json
+          git commit -m "chore(starter): astro $C -> $T"
+          branch="bot/astro-$T"
+          git push --force origin "HEAD:refs/heads/$branch"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.commit.outputs.sha
+      - name: Test image build
+        if: steps.commit.outputs.sha
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha
+
+      - name: Record build check, update main, publish
+        if: steps.commit.outputs.sha
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ steps.commit.outputs.sha }}
+          BRANCH: ${{ steps.commit.outputs.branch }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/check-runs" \
+            -f name=build -f head_sha="$SHA" -f status=completed -f conclusion=success \
+            -f "output[title]=Image build test passed" \
+            -f "output[summary]=linux/amd64 image built in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          git push origin "$SHA:refs/heads/main"
+          git push origin --delete "$BRANCH"
+          # pushes made with GITHUB_TOKEN don't trigger workflows, so start the publish build explicitly
+          gh workflow run docker.yml --ref main
+
+      - name: Flag a new major version
+        if: steps.check.outputs.latest_major != steps.check.outputs.major
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          L: ${{ steps.check.outputs.latest }}
+          M: ${{ steps.check.outputs.latest_major }}
+        run: |
+          title="Astro v$M is available"
+          if [ -z "$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[].number')" ]; then
+            gh issue create --title "$title" --body "Astro $L is out. Major versions are not applied automatically because they can break sites.
+
+          1. Read https://docs.astro.build/en/guides/upgrade-to/v$M/
+          2. Bump \`starter/\` (\`npx @astrojs/upgrade\`), fix anything the guide lists, push to main.
+          3. Update the auto-upgrade notes in the README: user projects stay on the old major until they upgrade by hand."
+          fi

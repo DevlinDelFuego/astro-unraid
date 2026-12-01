@@ -3,15 +3,18 @@ name: Build and publish image
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
-  workflow_dispatch:
+  workflow_dispatch:          # also called by update-astro.yml after it bumps Astro
   schedule:
-    - cron: '0 6 * * 1'   # weekly rebuild for base-image security fixes
+    - cron: '0 6 * * 1'       # weekly rebuild for Node/Alpine security fixes
 
 permissions:
-  contents: read
+  contents: write             # create the GitHub release for a new Astro version
   packages: write
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   IMAGE: ghcr.io/devlindelfuego/astro-unraid
@@ -21,6 +24,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Read bundled Astro version
+        id: astro
+        run: |
+          v=$(node -p "require('./starter/package-lock.json').packages['node_modules/astro'].version")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "minor=${v%.*}" >> "$GITHUB_OUTPUT"
+          echo "major=${v%%.*}" >> "$GITHUB_OUTPUT"
+          echo "Astro $v"
+
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -29,24 +42,50 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
       - id: meta
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.IMAGE }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=${{ steps.astro.outputs.version }},enable={{is_default_branch}}
+            type=raw,value=${{ steps.astro.outputs.minor }},enable={{is_default_branch}}
+            type=raw,value=${{ steps.astro.outputs.major }},enable={{is_default_branch}}
             type=sha,format=short
+          labels: |
+            org.opencontainers.image.version=${{ steps.astro.outputs.version }}
+
       - uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
+          pull: true
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            VERSION=${{ steps.meta.outputs.version }}
-            BUILD_DATE=${{ github.event.head_commit.timestamp }}
+            VERSION=${{ steps.astro.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Release for a new Astro version
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          V: ${{ steps.astro.outputs.version }}
+        run: |
+          if gh release view "v$V" >/dev/null 2>&1; then
+            echo "release v$V already exists"
+          else
+            gh release create "v$V" --target "$GITHUB_SHA" --title "Astro $V" --notes "$(cat <<EOF
+          Image \`ghcr.io/devlindelfuego/astro-unraid:$V\` (also \`:latest\`) now bundles **Astro $V**.
+
+          Unraid shows *update ready* for the container. After you update, the container upgrades your
+          project to Astro $V on start (same major version only), test-builds it, and rolls back if the build fails.
+          Turn this off with \`ASTRO_AUTO_UPGRADE=off\`.
+
+          Astro changelog: https://github.com/withastro/astro/blob/main/packages/astro/CHANGELOG.md
+          EOF
+          )"
+          fi
