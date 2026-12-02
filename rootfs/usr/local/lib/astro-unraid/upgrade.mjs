@@ -42,7 +42,11 @@ const files = ['package.json', 'package-lock.json'].filter((f) => existsSync(f))
 for (const f of files) copyFileSync(f, `${backup}/${f}`);
 
 const integrations = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter((n) => n.startsWith('@astrojs/'));
-const checkDir = '/tmp/astro-upgrade-check';
+// The test build must live inside the project: SSR/prerender chunks import packages like
+// `devalue` as externals, and Node only finds them by walking up to /app/node_modules.
+// A build under /tmp fails with "Cannot find package" even when the upgrade is fine.
+const checkDir = '.astro-unraid/upgrade-check';
+rmSync(checkDir, { recursive: true, force: true });
 try {
 	run('npm', ['install', `astro@^${target}`, section === 'devDependencies' ? '--save-dev' : '--save']);
 	// npm update stays inside the ranges in package.json, so integrations never jump a major
